@@ -123,8 +123,8 @@ SystemClock_Config(void)
   // datasheet.
   __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-#warning "Please check if the SystemClock_Config() settings match your board!"
-  // Comment out the warning after checking and updating.
+  // Checked for the STM32F4-Discovery: 8 MHz HSE -> PLL -> 168 MHz SYSCLK,
+  // APB1 42 MHz (timers 84 MHz), APB2 84 MHz (timers 168 MHz).
 
   RCC_OscInitTypeDef RCC_OscInitStruct;
 

@@ -88,26 +88,34 @@ void HAL_MspDeInit(void)
 
 }
 
-/**
-  * @brief  Initializes the PPP MSP.
-  * @note   This functiona is called from HAL_PPP_Init() function to perform 
-  *         peripheral(PPP) system level initialization (GPIOs, clock, DMA, interrupt)
-  * @retval None
-  */
-void HAL_PPP_MspInit(void)
+/* USART2: PA2 = TX, PA3 = RX, alternate function 7. */
+static void usart2_msp_init(void)
 {
-
+  GPIO_InitTypeDef gpio = {0};
+  __HAL_RCC_USART2_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+  gpio.Pin = GPIO_PIN_2 | GPIO_PIN_3;
+  gpio.Mode = GPIO_MODE_AF_PP;
+  gpio.Pull = GPIO_PULLUP;
+  gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  gpio.Alternate = GPIO_AF7_USART2;
+  HAL_GPIO_Init(GPIOA, &gpio);
 }
 
 /**
-  * @brief  DeInitializes the PPP MSP.
-  * @note   This functiona is called from HAL_PPP_DeInit() function to perform 
-  *         peripheral(PPP) system level de-initialization (GPIOs, clock, DMA, interrupt)
-  * @retval None
+  * @brief  UART MSP init: clocks, pins and NVIC. Called by HAL_UART_Init().
+  *         In 2019 this file was ST's empty template, so nothing in this
+  *         repo enabled the UART clock or routed its pins.
   */
-void HAL_PPP_MspDeInit(void)
+void HAL_UART_MspInit(UART_HandleTypeDef *huart)
 {
-
+  if (huart->Instance == USART2) {
+    usart2_msp_init();
+    /* Priority 5 (0 = most urgent, 15 = least). SysTick sits at 15, so while
+     * this ISR runs HAL_GetTick() stands still: never wait on a timeout in it. */
+    HAL_NVIC_SetPriority(USART2_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(USART2_IRQn);
+  }
 }
 
 /**
