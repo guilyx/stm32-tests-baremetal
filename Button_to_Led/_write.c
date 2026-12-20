@@ -31,7 +31,10 @@
 // ----------------------------------------------------------------------------
 
 #include <errno.h>
-#include "diag/Trace.h"
+#include <sys/types.h>
+#if defined(TRACE)
+#include "diag/Trace.h" /* micro-os-plus trace layer, part of the Eclipse template (not in this repo) */
+#endif
 
 // ----------------------------------------------------------------------------
 

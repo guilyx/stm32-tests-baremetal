@@ -88,26 +88,43 @@ void HAL_MspDeInit(void)
 
 }
 
-/**
-  * @brief  Initializes the PPP MSP.
-  * @note   This functiona is called from HAL_PPP_Init() function to perform 
-  *         peripheral(PPP) system level initialization (GPIOs, clock, DMA, interrupt)
-  * @retval None
-  */
-void HAL_PPP_MspInit(void)
+/* UART4: PC10 = TX, PC11 = RX, alternate function 8.
+ * (PA0/PA1 can also carry UART4, but PA0 is the Discovery user button.) */
+static void uart4_msp_init(void)
 {
-
+  GPIO_InitTypeDef gpio = {0};
+  __HAL_RCC_UART4_CLK_ENABLE();
+  __HAL_RCC_GPIOC_CLK_ENABLE();
+  gpio.Pin = GPIO_PIN_10 | GPIO_PIN_11;
+  gpio.Mode = GPIO_MODE_AF_PP;
+  gpio.Pull = GPIO_PULLUP;
+  gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  gpio.Alternate = GPIO_AF8_UART4;
+  HAL_GPIO_Init(GPIOC, &gpio);
 }
 
 /**
-  * @brief  DeInitializes the PPP MSP.
-  * @note   This functiona is called from HAL_PPP_DeInit() function to perform 
-  *         peripheral(PPP) system level de-initialization (GPIOs, clock, DMA, interrupt)
-  * @retval None
+  * @brief  UART MSP init: clocks, pins. Called by HAL_UART_Init().
+  *         In 2019 this file was ST's empty template, so nothing in this
+  *         repo enabled the UART clock or routed its pins.
   */
-void HAL_PPP_MspDeInit(void)
+void HAL_UART_MspInit(UART_HandleTypeDef *huart)
 {
+  if (huart->Instance == UART4) {
+    uart4_msp_init();
+  }
+}
 
+/**
+  * @brief  TIM base MSP init: TIM6 clock and its interrupt.
+  */
+void HAL_TIM_Base_MspInit(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM6) {
+    __HAL_RCC_TIM6_CLK_ENABLE();
+    HAL_NVIC_SetPriority(TIM6_DAC_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(TIM6_DAC_IRQn);
+  }
 }
 
 /**

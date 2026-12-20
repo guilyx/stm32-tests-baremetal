@@ -2,10 +2,13 @@
 // Licensed under the MIT license.
 
 #include "si7021.h"
+#include "si7021_conv.h"
 
-
-#define SI7021_ADDRESS_READ           0x40 | 0x01
-#define SI7021_ADDRESS_WRITE          0x40
+/* Was `0x40 | 0x01` and `0x40`: unshifted (HAL expects the 7-bit address << 1)
+ * and unparenthesised (a macro like `A | B` breaks inside a larger expression).
+ * HAL adds the R/W bit itself, so read and write use the same value. */
+#define SI7021_ADDRESS_READ           SI7021_I2C_ADDR
+#define SI7021_ADDRESS_WRITE          SI7021_I2C_ADDR
 
 #define SI7021_MEASURE_HOLD           0xE5 // Measure Relative Humidity, Hold Master Mode
 #define SI7021_MEASURE_NOHOLD         0xF5 // Measure Relative Humidity, No Hold Master Mode
@@ -40,17 +43,20 @@ static uint32_t _read_id(I2C_HandleTypeDef *hi2c, uint32_t reg)
     goto out;
   }
 
-  id = si7021_buf[0] << 24;
-  id |= si7021_buf[1] << 16;
-  id |= si7021_buf[2] << 8;
-  id |= si7021_buf[3];
+  /* Cast first: a uint8_t promotes to int, and 0x80 << 24 overflows int. */
+  id = (uint32_t)si7021_buf[0] << 24;
+  id |= (uint32_t)si7021_buf[1] << 16;
+  id |= (uint32_t)si7021_buf[2] << 8;
+  id |= (uint32_t)si7021_buf[3];
 
 out:
   return id;
 }
 
-// Helper to read and convert temperature into uint format
-static uint32_t _read_and_convert_temperature(I2C_HandleTypeDef *hi2c)
+// Helper to read a temperature and convert it to centi-degrees (signed).
+// The old version stored the result in uint32_t, so anything below 0 °C
+// came out as garbage; the maths now lives in si7021_conv.c (host-tested).
+static int32_t _read_and_convert_temperature(I2C_HandleTypeDef *hi2c)
 {
   int res = HAL_I2C_Master_Receive(hi2c, SI7021_ADDRESS_READ, si7021_buf, 2, 100);
 
@@ -58,11 +64,7 @@ static uint32_t _read_and_convert_temperature(I2C_HandleTypeDef *hi2c)
     return SI7021_MEASURE_FAILED;
   }
 
-  double raw = (double)(si7021_buf[0] << 8 | si7021_buf[1]) * 175.72 / 65536 - 46.85;
-  uint32_t t1 = raw;
-  uint32_t t2 = (raw - t1) * 100;
-
-  return (t1 * 100) + t2;
+  return si7021_temp_centi(si7021_code(si7021_buf[0], si7021_buf[1]));
 }
 
 uint64_t si7021_read_id(I2C_HandleTypeDef *hi2c)
@@ -110,7 +112,8 @@ uint32_t si7021_measure_humidity(I2C_HandleTypeDef *hi2c)
     return SI7021_MEASURE_FAILED;
   }
 
-  return (si7021_buf[0] << 8 | si7021_buf[1]) * 125 / 65536 - 6;
+  // Was computed in unsigned maths: below 6 % it wrapped to ~4 billion.
+  return si7021_rh_percent(si7021_code(si7021_buf[0], si7021_buf[1]));
 }
 
 int32_t si7021_measure_temperature(I2C_HandleTypeDef *hi2c)
